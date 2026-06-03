@@ -1,0 +1,299 @@
+
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;1,9..40,300&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#ffffff;--fg:#111111;--mid:#666666;--faint:#dddddd}
+  .dark{--bg:#1e1e1e;--fg:#eeeeee;--mid:#999999;--faint:#3a3a3a}
+  *{box-sizing:border-box}
+  #app{background:var(--bg);color:var(--fg);font-family:'DM Sans',sans-serif;font-size:17px;padding:1.5rem 1.75rem;border-radius:12px;border:1px solid var(--faint);transition:background .2s,color .2s}
+  .topbar{display:flex;align-items:center;gap:8px;margin-bottom:1.75rem;flex-wrap:wrap}
+  .btn{background:transparent;border:1px solid var(--faint);border-radius:8px;padding:6px 13px;font-size:14px;font-weight:400;color:var(--mid);cursor:pointer;display:inline-flex;align-items:center;gap:6px;font-family:'DM Sans',sans-serif}
+  .btn:hover{border-color:var(--fg);color:var(--fg)}
+  .theme-icon{width:15px;height:15px;border-radius:50%;border:1.5px solid var(--fg);display:inline-block;flex-shrink:0}
+  .theme-icon.filled{background:var(--fg)}
+  .spacer{flex:1}
+  #taskInput{width:100%;background:transparent;border:none;border-bottom:1px solid var(--faint);color:var(--fg);font-family:'DM Sans',sans-serif;font-size:1.2rem;font-weight:300;padding:10px 0;outline:none;margin-bottom:1.75rem}
+  #taskInput::placeholder{color:var(--faint)}
+  #taskInput:focus{border-bottom-color:var(--mid)}
+  .task-item{display:flex;align-items:flex-start;gap:12px;padding:11px 0;border-bottom:1px solid var(--faint)}
+  .left-controls{display:flex;align-items:center;gap:6px;padding-top:4px;flex-shrink:0}
+  .task-text{flex-grow:1;font-size:1.05rem;font-weight:300;line-height:1.65;color:var(--fg);white-space:pre-wrap;word-break:break-word;cursor:default;user-select:none}
+  .task-text.done{text-decoration:line-through;color:var(--mid)}
+  .task-tag{color:var(--fg);font-size:0.85rem;font-weight:500;letter-spacing:0.08em;text-transform:uppercase;cursor:pointer}
+  .task-tag:hover{text-decoration:underline}
+  .task-date{color:var(--mid);font-size:0.9rem;font-style:italic;font-weight:300}
+  .task-edit-wrap{flex-grow:1}
+  .task-edit{width:100%;background:transparent;border:none;border-bottom:1.5px solid var(--fg);color:var(--fg);font-family:'DM Sans',sans-serif;font-size:1.05rem;font-weight:300;line-height:1.65;outline:none;resize:none;padding:0 0 2px;overflow:hidden;display:block;min-height:1.65em}
+  .edit-hint{font-size:0.75rem;color:var(--mid);margin-top:4px;font-style:italic}
+  .del-btn{background:transparent;border:none;color:var(--faint);cursor:pointer;padding:2px 5px;font-size:17px;line-height:1;flex-shrink:0;margin-top:3px}
+  .del-btn:hover{color:var(--fg)}
+  input[type=checkbox]{width:16px;height:16px;cursor:pointer;flex-shrink:0;accent-color:var(--fg)}
+  .filter-pill{display:inline-flex;align-items:center;gap:5px;padding:2px 10px;border:1px solid var(--fg);color:var(--fg);border-radius:999px;font-size:12px;font-weight:500;letter-spacing:0.08em;text-transform:uppercase}
+  .filter-pill button{background:none;border:none;color:var(--fg);cursor:pointer;padding:0;font-size:14px}
+  #empty-msg{color:var(--mid);font-size:1rem;padding:.75rem 0;font-style:italic;font-weight:300}
+  #fileInput{display:none}
+  .status-btn{background:transparent;border:none;cursor:pointer;padding:2px 3px;display:flex;align-items:center;gap:3px;flex-shrink:0}
+  .status-btn:hover{opacity:.6}
+  .dot{width:9px;height:9px;border-radius:50%;display:inline-block;flex-shrink:0}
+  .dot-filled{background:var(--fg)}
+  .dot-empty{background:transparent;border:1.5px solid var(--fg)}
+  .section-header{display:flex;align-items:center;gap:10px;padding:14px 0 6px;cursor:pointer;user-select:none;color:var(--mid);font-size:0.85rem;font-weight:500;letter-spacing:0.06em;text-transform:uppercase}
+  .section-header:hover{color:var(--fg)}
+  .section-chevron{font-size:12px;transition:transform .2s;display:inline-block}
+  .section-chevron.open{transform:rotate(90deg)}
+</style>
+
+<div id="app">
+  <div class="topbar">
+    <button class="btn" onclick="toggleSort()">↕ fecha <span id="sort-ind">↑</span></button>
+    <button class="btn" onclick="resetFilter()" id="reset-btn" style="display:none">✕ quitar filtro</button>
+    <span id="filter-display"></span>
+    <span class="spacer"></span>
+    <button class="btn" onclick="importTxt()">↑ importar</button>
+    <button class="btn" onclick="exportTxt()">↓ exportar</button>
+    <button class="btn" onclick="toggleDark()" style="padding:6px 10px"><span class="theme-icon" id="theme-icon"></span></button>
+  </div>
+  <input type="text" id="taskInput" placeholder="ej: llamar a Paco #trabajo f5/6/26" aria-label="Nueva tarea">
+  <input type="file" id="fileInput" accept=".txt" onchange="handleFile(event)">
+  <ul id="taskList" style="list-style:none;padding:0;margin:0"></ul>
+  <p id="empty-msg" style="display:none">Sin tareas. Escribe una arriba y pulsa Enter.</p>
+  <div id="completed-section" style="display:none">
+    <div class="section-header" onclick="toggleCompleted()">
+      <span class="section-chevron" id="completed-chevron">›</span>
+      <span>Completadas</span>
+      <span id="completed-count" style="font-weight:300;font-style:italic"></span>
+    </div>
+    <ul id="completedList" style="list-style:none;padding:0;margin:0;display:none"></ul>
+  </div>
+</div>
+
+<script>
+let tasks = [];
+let currentFilter = null;
+let sortOrder = 1;
+let darkMode = false;
+let showCompleted = false;
+let activeEdit = null;
+
+try { tasks = JSON.parse(localStorage.getItem('mt_tasks') || '[]'); } catch(e) { tasks = []; }
+try { darkMode = localStorage.getItem('mt_dark') === '1'; } catch(e) {}
+if (darkMode) document.getElementById('app').classList.add('dark');
+updateThemeIcon();
+
+function save() {
+  try { localStorage.setItem('mt_tasks', JSON.stringify(tasks)); localStorage.setItem('mt_dark', darkMode ? '1' : '0'); } catch(e) {}
+}
+function updateThemeIcon() {
+  const ic = document.getElementById('theme-icon');
+  if (ic) darkMode ? ic.classList.add('filled') : ic.classList.remove('filled');
+}
+function dotsHTML(status) {
+  return status === 'progress'
+    ? '<span class="dot dot-filled"></span><span class="dot dot-filled"></span>'
+    : '<span class="dot dot-filled"></span><span class="dot dot-empty"></span>';
+}
+function parseDate(str) {
+  const p = str.split('/').map(Number);
+  if (p.length === 3) { const [d,m,y] = p; return new Date(y<100?2000+y:y, m-1, d).getTime(); }
+  if (p.length === 2) { const [d,m] = p; return new Date(2026, m-1, d).getTime(); }
+  return null;
+}
+function formatDate(ts) { const d = new Date(ts); return `${d.getDate()}/${d.getMonth()+1}/${String(d.getFullYear()).slice(-2)}`; }
+function parseTask(input, existingId = null) {
+  const tags = input.match(/#\w+/g) || [];
+  const dm = input.match(/f(\d{1,2}\/\d{1,2}(?:\/\d{2,4})?)/);
+  const ex = existingId ? tasks.find(t => t.id === existingId) : null;
+  return { id: existingId || Date.now(), raw: input, tags, createdAt: ex ? ex.createdAt : Date.now(), dueDate: dm ? parseDate(dm[1]) : null, completed: ex ? ex.completed : false, status: ex ? ex.status : 'inbox' };
+}
+function renderText(raw) {
+  return raw
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/#(\w+)/g, (_,w) => `<span class="task-tag" onclick="event.stopPropagation();setFilter('#${w}')">#${w}</span>`)
+    .replace(/f(\d{1,2}\/\d{1,2}(?:\/\d{2,4})?)/g, (_,d) => { const ts = parseDate(d); return `<span class="task-date">${ts ? formatDate(ts) : 'f'+d}</span>`; })
+    .replace(/\n/g, '<br>');
+}
+function autoResize(ta) { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; }
+
+// ── Inline edit: swap span ↔ textarea using direct DOM references ──
+function openEdit(taskId, spanEl) {
+  if (activeEdit) closeEdit(true);
+  const t = tasks.find(t => t.id === taskId);
+  if (!t || t.completed) return;
+
+  const wrap = document.createElement('div');
+  wrap.className = 'task-edit-wrap';
+  const ta = document.createElement('textarea');
+  ta.className = 'task-edit';
+  ta.value = t.raw;
+  ta.rows = 1;
+  ta.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); closeEdit(true); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeEdit(false); }
+    else requestAnimationFrame(() => autoResize(ta));
+  });
+  ta.addEventListener('input', () => autoResize(ta));
+  const hint = document.createElement('div');
+  hint.className = 'edit-hint';
+  hint.textContent = 'Enter guarda · Shift+Enter salto de línea · Esc cancela';
+  wrap.appendChild(ta);
+  wrap.appendChild(hint);
+  spanEl.replaceWith(wrap);
+  activeEdit = { taskId, spanEl, wrapEl: wrap, taEl: ta };
+  requestAnimationFrame(() => { autoResize(ta); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); });
+}
+
+function closeEdit(doSave) {
+  if (!activeEdit) return;
+  const { taskId, spanEl, wrapEl, taEl } = activeEdit;
+  activeEdit = null;
+  const t = tasks.find(t => t.id === taskId);
+  if (t && doSave && taEl.value.trim()) {
+    Object.assign(t, parseTask(taEl.value.trim(), taskId));
+    spanEl.innerHTML = renderText(t.raw);
+    spanEl.className = 'task-text' + (t.completed ? ' done' : '');
+  }
+  wrapEl.replaceWith(spanEl);
+  if (doSave) save();
+}
+
+// ── Status cycle: update dot button HTML in-place, no re-render ──
+function cycleStatus(taskId, sbEl) {
+  const t = tasks.find(t => t.id === taskId);
+  if (!t || t.completed) return;
+  t.status = t.status === 'inbox' ? 'progress' : 'inbox';
+  sbEl.innerHTML = dotsHTML(t.status);
+  sbEl.title = t.status === 'progress' ? 'en progreso' : 'entrada';
+  save();
+}
+
+// ── Checkbox: move item between lists without full re-render ──
+function toggleComplete(taskId, cbEl, liEl) {
+  if (activeEdit && activeEdit.taskId === taskId) closeEdit(false);
+  const t = tasks.find(t => t.id === taskId);
+  if (!t) return;
+  t.completed = !t.completed;
+  t.status = t.completed ? 'done' : 'inbox';
+  save();
+  // full re-render needed to move item between active/completed lists
+  renderTasks();
+}
+
+function buildLi(t) {
+  const li = document.createElement('li');
+  li.className = 'task-item';
+
+  const left = document.createElement('div');
+  left.className = 'left-controls';
+
+  const sb = document.createElement('button');
+  sb.className = 'status-btn';
+  sb.innerHTML = t.completed
+    ? '<span class="dot dot-filled"></span><span class="dot dot-filled"></span>'
+    : dotsHTML(t.status);
+  sb.title = t.completed ? 'completada' : (t.status === 'progress' ? 'en progreso' : 'entrada');
+  if (t.completed) { sb.disabled = true; sb.style.cssText = 'opacity:.2;cursor:default'; }
+  else sb.addEventListener('click', e => { e.stopPropagation(); cycleStatus(t.id, sb); });
+  left.appendChild(sb);
+
+  const cb = document.createElement('input');
+  cb.type = 'checkbox'; cb.checked = t.completed;
+  cb.addEventListener('change', () => toggleComplete(t.id, cb, li));
+  left.appendChild(cb);
+  li.appendChild(left);
+
+  const span = document.createElement('span');
+  span.className = 'task-text' + (t.completed ? ' done' : '');
+  span.innerHTML = renderText(t.raw);
+  span.title = 'Doble clic para editar';
+  span.addEventListener('dblclick', e => { e.stopPropagation(); openEdit(t.id, span); });
+  li.appendChild(span);
+
+  const del = document.createElement('button');
+  del.className = 'del-btn';
+  del.innerHTML = '&#x2715;';
+  del.title = 'Eliminar';
+  del.addEventListener('click', e => { e.stopPropagation(); deleteTask(t.id); });
+  li.appendChild(del);
+
+  return li;
+}
+
+function renderTasks() {
+  if (activeEdit) closeEdit(true);
+
+  let all = [...tasks];
+  if (currentFilter) all = all.filter(t => t.tags.includes(currentFilter));
+  all.sort((a, b) => sortOrder * ((a.dueDate || Infinity) - (b.dueDate || Infinity)));
+
+  const active = all.filter(t => !t.completed);
+  const done   = all.filter(t => t.completed);
+
+  const ul = document.getElementById('taskList');
+  ul.innerHTML = '';
+  document.getElementById('empty-msg').style.display = active.length ? 'none' : 'block';
+  active.forEach(t => ul.appendChild(buildLi(t)));
+
+  const section = document.getElementById('completed-section');
+  const cl = document.getElementById('completedList');
+  const chev = document.getElementById('completed-chevron');
+  if (done.length) {
+    section.style.display = 'block';
+    document.getElementById('completed-count').textContent = `(${done.length})`;
+    cl.innerHTML = '';
+    done.forEach(t => cl.appendChild(buildLi(t)));
+    cl.style.display = showCompleted ? 'block' : 'none';
+    chev.classList.toggle('open', showCompleted);
+  } else { section.style.display = 'none'; }
+
+  const rb = document.getElementById('reset-btn');
+  const fd = document.getElementById('filter-display');
+  if (currentFilter) {
+    rb.style.display = 'inline-flex';
+    fd.innerHTML = `<span class="filter-pill">${currentFilter}<button onclick="resetFilter()">×</button></span>`;
+  } else { rb.style.display = 'none'; fd.innerHTML = ''; }
+
+  save();
+}
+
+function toggleCompleted() {
+  showCompleted = !showCompleted;
+  document.getElementById('completedList').style.display = showCompleted ? 'block' : 'none';
+  document.getElementById('completed-chevron').classList.toggle('open', showCompleted);
+}
+function setFilter(tag) { currentFilter = tag; renderTasks(); }
+function resetFilter() { currentFilter = null; renderTasks(); }
+function deleteTask(id) { if (activeEdit && activeEdit.taskId === id) activeEdit = null; tasks = tasks.filter(t => t.id !== id); renderTasks(); }
+function toggleSort() { sortOrder *= -1; document.getElementById('sort-ind').textContent = sortOrder === 1 ? '↑' : '↓'; renderTasks(); }
+function toggleDark() { darkMode = !darkMode; document.getElementById('app').classList.toggle('dark', darkMode); updateThemeIcon(); save(); }
+
+document.getElementById('taskInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target.value.trim()) {
+    tasks.push(parseTask(e.target.value.trim()));
+    e.target.value = '';
+    renderTasks();
+  }
+});
+
+function exportTxt() {
+  const lines = tasks.map(t => (t.completed ? '[x] ' : '') + t.raw + (t.status === 'progress' && !t.completed ? ' @progreso' : ''));
+  const blob = new Blob([lines.join('\n')], { type: 'text/plain' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'tasks.txt'; a.click(); URL.revokeObjectURL(a.href);
+}
+function importTxt() { document.getElementById('fileInput').click(); }
+function handleFile(e) {
+  const file = e.target.files[0]; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    ev.target.result.split('\n').map(l => l.trim()).filter(Boolean).forEach(line => {
+      const completed = line.startsWith('[x] ');
+      let raw = completed ? line.slice(4).trim() : line.startsWith('[ ] ') ? line.slice(4).trim() : line;
+      const inProgress = raw.includes('@progreso');
+      raw = raw.replace('@progreso', '').trim();
+      if (raw) { const t = parseTask(raw); t.completed = completed; t.status = completed ? 'done' : inProgress ? 'progress' : 'inbox'; tasks.push(t); }
+    });
+    renderTasks();
+  };
+  reader.readAsText(file); e.target.value = '';
+}
+
+renderTasks();
+</script>
